@@ -16,6 +16,7 @@ function App() {
   
   // Notifications
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [toastMessage, setToastMessage] = useState(null);
 
   // Pomodoro State
   const [isPomodoroActive, setIsPomodoroActive] = useState(false);
@@ -36,12 +37,27 @@ function App() {
     localStorage.setItem('studyXp', xp.toString());
   }, [xp]);
 
-  // Notifications permission
+  // Notifications permission initialization
   useEffect(() => {
-    if ("Notification" in window) {
-      setNotificationsEnabled(Notification.permission === "granted");
+    if ("Notification" in window && Notification.permission === "granted") {
+      setNotificationsEnabled(true);
     }
   }, []);
+
+  // Universal Notification Helper (Handles both Desktop & Mobile fallback)
+  const showNotification = (title, body) => {
+    if ("Notification" in window && Notification.permission === "granted") {
+      new Notification(title, { body });
+    } else {
+      // Mobile fallback: In-app toast and sound
+      setToastMessage(`${title} - ${body}`);
+      setTimeout(() => setToastMessage(null), 5000);
+      try {
+        const audio = new Audio("https://actions.google.com/sounds/v1/alarms/beep_short.ogg");
+        audio.play().catch(() => console.log("Audio autoplay prevented by browser"));
+      } catch(e) {}
+    }
+  };
 
   // Reminder Engine
   useEffect(() => {
@@ -52,7 +68,7 @@ function App() {
       
       tasks.forEach(task => {
         if (!task.completed && task.time === currentTime && !task.notified) {
-          new Notification("Study Reminder!", { body: `It's time for: ${task.title}` });
+          showNotification("Study Reminder!", `It's time for: ${task.title}`);
           setTasks(prev => prev.map(t => t.id === task.id ? { ...t, notified: true } : t));
         }
       });
@@ -70,14 +86,14 @@ function App() {
     } else if (pomodoroTimeLeft === 0) {
       setIsPomodoroRunning(false);
       // Ring alarm & Confetti on pomodoro complete
-      if ("Notification" in window && Notification.permission === "granted") {
-        new Notification("Pomodoro Complete!", { body: "Great focus session. Take a 5 minute break!" });
+      if (notificationsEnabled) {
+        showNotification("Pomodoro Complete!", "Great focus session. Take a 5 minute break!");
       }
       triggerConfetti();
       setXp(prev => prev + 100); // bonus XP for pomodoro
     }
     return () => clearInterval(interval);
-  }, [isPomodoroRunning, pomodoroTimeLeft]);
+  }, [isPomodoroRunning, pomodoroTimeLeft, notificationsEnabled]);
 
   // Lofi audio handling
   useEffect(() => {
@@ -94,7 +110,10 @@ function App() {
   // ---------------- ACTIONS ----------------
   const requestNotificationPermission = async () => {
     if (!("Notification" in window)) {
-      alert("This browser does not support desktop notifications.");
+      // Mobile fallback
+      setNotificationsEnabled(true);
+      setToastMessage("Using in-app alerts instead of desktop notifications!");
+      setTimeout(() => setToastMessage(null), 4000);
       return;
     }
     if (Notification.permission === "granted") {
@@ -200,6 +219,19 @@ function App() {
 
   return (
     <div className="app-container">
+      {/* Mobile Fallback Toast Notification */}
+      {toastMessage && (
+        <div className="animate-slide-in" style={{
+          position: 'fixed', top: '20px', left: '50%', transform: 'translateX(-50%)',
+          background: 'var(--accent-primary)', color: 'white', padding: '1rem 2rem',
+          borderRadius: '8px', zIndex: 1000, boxShadow: '0 4px 15px rgba(0,0,0,0.3)',
+          fontWeight: '500', textAlign: 'center', minWidth: '300px'
+        }}>
+          <Bell size={16} style={{ display: 'inline', marginRight: '8px', verticalAlign: 'text-bottom' }}/>
+          {toastMessage}
+        </div>
+      )}
+
       {/* Audio Element for Lofi */}
       <audio 
         ref={audioRef} 
