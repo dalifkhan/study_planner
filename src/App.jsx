@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Bell, BellOff, Plus, Trash2, Clock, Play, Pause, Music, VolumeX, Volume2, Target } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { Analytics } from '@vercel/analytics/react';
 
 function App() {
   // ---------------- STATE ----------------
@@ -379,6 +380,7 @@ function App() {
           </div>
         </div>
       )}
+      <Analytics />
     </div>
   );
 }
